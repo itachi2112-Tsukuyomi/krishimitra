@@ -1,13 +1,88 @@
-# Python
+# KrishiMitra .gitignore
+# Rule of thumb: never commit secrets, farmers' personal data, or anything a tool regenerates.
+
+# ------------------------------------------------------------------ secrets
+# Real passwords and API keys live only in .env (create it with scripts/make_env.py).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# Cloudflare Tunnel / ngrok credentials (Step 6)
+.cloudflared/
+cloudflared-*.json
+ngrok.yml
+
+# ------------------------------------------------------------------ farmers' personal data
+# Real voice notes, bill photos, transcripts and raw model outputs for the evaluation set
+# (Step 8) are personal data under the DPDP Act. Keep them in eval/private/, never in git.
+eval/private/
+media/
+uploads/
+# Audio never belongs in the repo (WhatsApp voice notes are OGG/Opus).
+*.ogg
+*.opus
+*.oga
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.amr
+# Database dumps can contain everything above.
+*.dump
+*.sql.gz
+*.backup
+
+# ------------------------------------------------------------------ Python
 .venv/
+venv/
+env/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+build/
+dist/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
 
-# Secrets — never commit
-.env
-
-# Frontend (Step 9)
+# ------------------------------------------------------------------ frontend (Step 9)
 node_modules/
-dist/
+frontend/dist/
+.vite/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ------------------------------------------------------------------ Docker
+# Personal overrides of docker-compose.yml (ports, mounts) stay local.
+docker-compose.override.yml
+compose.override.yml
+
+# ------------------------------------------------------------------ logs and scratch
+*.log
+logs/
+tmp/
+*.tmp
+
+# ------------------------------------------------------------------ editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+# Microsoft Office lock files (e.g. when the design doc is opened in Word)
+~$*
+
+# ------------------------------------------------------------------ Claude Code
+# Personal, machine-specific settings. Shared project settings (.claude/settings.json) are kept.
+.claude/settings.local.json
