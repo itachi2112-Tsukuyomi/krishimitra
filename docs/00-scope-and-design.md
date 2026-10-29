@@ -248,7 +248,7 @@ Conventions: UUID primary keys. Money is **`NUMERIC(12,2)`**, quantities `NUMERI
 | `shop_users` | id, **shop_id**, branch_id (null = all), email/phone, role (`owner`/`manager`/`staff`), is_active |
 | `shop_customers` ★ | id, **shop_id**, farmer_id (null until joined), display_name, phone_e164 |
 | `shop_products` | id, **shop_id**, name, category (`seed`/`fertilizer`/`pesticide`/`other`), unit, unit_weight_kg (null; **set by the shop, never assumed**) |
-| `shop_sales` | id, **shop_id**, branch_id, shop_customer_id, product_id, quantity, unit, unit_price, amount, paid_amount, sold_on, recorded_by, reverses_id, notify_status |
+| `shop_sales` | id, **shop_id**, branch_id, shop_customer_id, product_id, product_name/category/unit (snapshot at sale time), quantity, unit_price, amount (CHECK = round(qty × price, 2)), paid_amount, sold_on, recorded_by (set by trigger), reverses_id, reason. (`notify_status` moves to Step 6 with WhatsApp.) |
 | `shop_customer_payments` ★ | id, **shop_id**, branch_id, shop_customer_id, amount, paid_on, recorded_by, reverses_id (udhaar repayments) |
 
 **Farmer-owned**
@@ -260,7 +260,8 @@ Conventions: UUID primary keys. Money is **`NUMERIC(12,2)`**, quantities `NUMERI
 | `farms` | id, **farmer_id**, name?, village? |
 | `plots` | id, **farmer_id**, farm_id? (same farmer, composite FK), name?, area_acres? `numeric(9,3)` (input in acres, guntha or hectares; 40 guntha = 1 acre) |
 | `crop_seasons` | id, **farmer_id**, plot_id?, crop, season (`kharif`/`rabi`/`summer`), year, area_acres, status (`active`/`closed`) |
-| `farm_expenses` | id, **farmer_id**, season_id, category (seed, fertilizer, pesticide, labour, machinery, irrigation, transport, other), item, quantity, unit, rate?, amount, paid_at_purchase, supplier_shop_id? / supplier_name?, spent_on, source (`manual`/`shop_sale`/`ai_draft`), **shop_sale_id UNIQUE?**, ai_draft_id?, reverses_id |
+| `farm_expenses` | id, **farmer_id**, season_id, category (seed, fertilizer, pesticide, labour, machinery, irrigation, transport, other), item, quantity, unit, rate?, amount, paid_at_purchase, supplier_shop_id? / supplier_name?, spent_on, source (`manual`/`shop_sale`/`ai_draft`), **shop_sale_id UNIQUE?**, reverses_id. (ai_draft_id arrives in Step 7.) A trigger copies a linked expense from the shop sale, so the farmer can accept or decline it but not change its amount |
+| `shop_sale_declines` ★ | id, **farmer_id**, shop_sale_id UNIQUE, declined_at. The farmer said "No", so we don't ask again *(added in Step 4)* |
 | `supplier_payments` | id, **farmer_id**, supplier_shop_id? / supplier_name?, amount, paid_on, shop_payment_id?, reverses_id |
 | `harvests` | id, **farmer_id**, season_id, quantity, unit, **quantity_kg**, harvested_on, reverses_id |
 | `produce_kept` ★ | id, **farmer_id**, season_id, quantity_kg, reason (`home_use`/`seed`/`other`), recorded_on, reverses_id |
@@ -276,7 +277,13 @@ Conventions: UUID primary keys. Money is **`NUMERIC(12,2)`**, quantities `NUMERI
 | `ai_calls` ★ | id, shop_id (attributed via farmer's `joined_via_shop_id`), kind (`stt`/`extract`/`vision`/`assistant`/`tts`), provider, model, latency_ms, input_units, output_units, cost_inr, status, created_at. **No text, phone or amounts.** |
 | `audit_log` | id, at, actor_type, actor_id, shop_id?, action, entity, entity_id, reason?, meta JSONB (no PII). Append-only |
 
-★ = **4 tables added to your list**, each needed:
+**Step 4 decisions:**
+- **Reversal rows are always correct.** A trigger builds them from the original, so they negate it exactly, whatever the caller sends.
+- **Financial timestamps use `clock_timestamp()`,** so a reversal and its replacement keep their order inside one transaction.
+- **Shops cannot read `farm_expenses` at all yet.** Row access under `season_summary` consent would show Shop A the farmer's purchases from Shop B, a competitor: items, prices, dates. Step 5 must give consented shops **aggregates only**, never line items.
+- **Udhaar list scope:** the owner sees the whole shop. Managers and staff see their branch's rows only (RLS).
+
+★ = **tables added to your list** (4 at design time, plus `shop_sale_declines` in Step 4), each needed:
 - `shop_customers`: so the shop never reads `farmers`.
 - `shop_customer_payments`: the shop's udhaar list needs repayments.
 - `produce_kept`: "kept at home" is different from "remaining".

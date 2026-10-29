@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app import farmers
 from app.db import RequestContext, apply_context
+from app.money import line_amount
 from tests.helpers import TEST_DOMAIN
 
 # Made-up numbers for tests. Nothing is ever sent to them (WhatsApp is mocked in tests).
@@ -16,6 +17,64 @@ SAMPLE_PHONES = [f"+916000000{n:03d}" for n in range(1, 50)]
 
 def farmer_ctx(farmer_id: UUID) -> RequestContext:
     return RequestContext(actor="farmer", farmer_id=farmer_id)
+
+
+def as_ctx(engine: Engine, ctx: RequestContext, sql: str, **params: object):
+    """Run one statement in its own transaction with the given RLS context; return rows."""
+    with engine.begin() as conn:
+        apply_context(conn, ctx)
+        result = conn.execute(text(sql), params)
+        return result.all() if result.returns_rows else []
+
+
+def add_product(
+    engine: Engine,
+    ctx: RequestContext,
+    name: str,
+    *,
+    price: str | None,
+    unit: str = "bag",
+    category: str = "fertilizer",
+) -> UUID:
+    """SAMPLE product. Prices in tests are made up, not market prices."""
+    return as_ctx(
+        engine,
+        ctx,
+        "INSERT INTO shop_products (shop_id, name, category, unit, default_unit_price)"
+        " VALUES (app_shop_id(), :name, :category, :unit, :price) RETURNING id",
+        name=name,
+        category=category,
+        unit=unit,
+        price=price,
+    )[0][0]
+
+
+def record_sale(
+    engine: Engine,
+    ctx: RequestContext,
+    *,
+    branch_id: UUID,
+    customer_id: UUID,
+    product_id: UUID,
+    qty: str,
+    price: str,
+    paid: str,
+) -> UUID:
+    return as_ctx(
+        engine,
+        ctx,
+        "INSERT INTO shop_sales (shop_id, branch_id, shop_customer_id, product_id, quantity,"
+        " unit_price, amount, paid_amount, sold_on)"
+        " VALUES (app_shop_id(), :branch, :customer, :product, :qty, :price, :amount, :paid,"
+        " current_date) RETURNING id",
+        branch=branch_id,
+        customer=customer_id,
+        product=product_id,
+        qty=qty,
+        price=price,
+        amount=line_amount(qty, price),
+        paid=paid,
+    )[0][0]
 
 
 def seed_farmer(

@@ -11,7 +11,7 @@ from redis import Redis
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import sessionmaker
 
-from app import auth, customers, health, shops
+from app import auth, customers, health, sales, shops
 from app.config import Settings, get_settings
 from app.db import make_engine
 
@@ -60,4 +60,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(shops.router)
     app.include_router(customers.router)
+    app.include_router(sales.router)
     return app
