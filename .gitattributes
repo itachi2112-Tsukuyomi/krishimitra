@@ -1,0 +1,5 @@
+# Store text files with LF line endings in the repository, whatever the OS.
+* text=auto
+
+# Shell scripts run inside Linux containers; CRLF line endings would break them.
+*.sh text eol=lf

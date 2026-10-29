@@ -1,0 +1,10 @@
+# Pinned 2026-10-30. rq stays on 2.x: 3.0.0 is a major release from 2026-10-28; revisit at Step 6.
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.6
+alembic==1.20.1
+psycopg[binary]==3.3.6
+pydantic==2.14.2
+pydantic-settings==2.16.2
+redis==8.1.0
+rq==2.12.0
